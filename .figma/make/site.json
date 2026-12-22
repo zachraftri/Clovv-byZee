@@ -1,0 +1,10 @@
+{
+  "description": "Shop premium app subscriptions and order graphic design or video editing services with transparent pricing, flexible checkout, QRIS payment, and WhatsApp support.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
