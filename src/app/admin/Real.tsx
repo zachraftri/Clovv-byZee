@@ -219,7 +219,7 @@ function groupStart(date: string, group: string) {
   return value.toISOString().slice(0, 10);
 }
 
-type SalesPoint = { from: string; to: string; sales: number; expenses: number; profit: number; orders: number };
+type SalesPoint = { from: string; to: string; sales: number; expenses: number; profit: number; netCash: number; orders: number };
 
 function firstVerifiedDate(order: AdminOrder) {
   const dates = order.payments
@@ -231,13 +231,9 @@ function firstVerifiedDate(order: AdminOrder) {
 
 function salesMetrics(data: ReportingData, range: Range) {
   const orders = data.orders.filter((order) => within(orderDate(order), range));
-  const transactions = data.transactions.filter((payment) =>
-    payment.status === "verified" && payment.verifiedAt && within(payment.verifiedAt.slice(0, 10), range),
-  );
-  const sales = transactions.reduce((sum, payment) => sum + (payment.type === "refund" ? -payment.amount : payment.amount), 0);
-  const entries = data.expenses.filter((entry) => within(entry.date, range));
-  const expenses = entries.filter((entry) => entry.type === "expense").reduce((sum, entry) => sum + entry.amount, 0);
-  const income = entries.filter((entry) => entry.type === "income").reduce((sum, entry) => sum + entry.amount, 0);
+  const sales = data.summary.revenue - data.summary.refunds;
+  const expenses = data.summary.expenses;
+  const income = data.summary.cashAdjustments;
   const capitalOrders = data.orders.filter((order) => {
     const paidDate = firstVerifiedDate(order);
     return order.status !== "cancelled" && paidDate !== null && within(paidDate, range);
@@ -260,6 +256,7 @@ function salesMetrics(data: ReportingData, range: Range) {
     sales,
     expenses,
     profit: sales + income - expenses - capital,
+    netCash: data.summary.net,
     products: rank(products),
     categories: rank(categories),
   };
@@ -304,6 +301,7 @@ function salesTimeline(data: ReportingData, range: Range, group: string): SalesP
       sales,
       expenses,
       profit: sales + income - expenses - capital,
+      netCash: sales + income - expenses,
       orders: periodOrders.length,
     });
     cursor = addDay(end);
@@ -445,7 +443,7 @@ export function RealDashboard({ name }: { name: string }) {
     <div className="mb-4 rounded-2xl border border-[#ecdce5] bg-[#fff0f8] p-5"><p className="text-sm font-bold text-[#693b56]">Ruang kerja NEXORA</p><p className="mt-1 text-lg font-extrabold">Selamat datang, {name}.</p><p className="mt-1 text-sm text-[#57384a]">Data pesanan, pelanggan, dan pembayaran akun terhubung.</p></div>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
       <Stat label="Total penjualan" value={money(metrics.sales)} note="Pembayaran terverifikasi setelah pengembalian" icon="wallet" />
-      <Stat label="Profit bersih" value={money(metrics.profit)} note="Penjualan + pemasukan manual dikurangi modal dan pengeluaran" icon="chart" />
+      <Stat label="Arus kas bersih" value={money(metrics.netCash)} note="Selisih pemasukan dan pengeluaran" icon="wallet" />
       <Stat label="Total pesanan" value={metrics.orders.length} note="Dibuat pada periode ini" icon="bag" />
       <Stat label="Menunggu verifikasi" value={payments.filter((payment) => payment.status === "pending").length} note="Pembayaran menunggu tindakan admin" icon="clock" />
       <Stat label="Pesanan selesai" value={metrics.orders.filter((order) => order.status === "completed").length} note="Pesanan selesai pada periode ini" icon="check" />
@@ -488,12 +486,12 @@ export function RealReports() {
   if (state.status !== "success") return <><PageTitle marker="Keuangan" title="Laporan Penjualan" description="Ringkasan penjualan berdasarkan pesanan dan pembayaran akun." action={filter} /><ReportMessage state={state} /></>;
   const metrics = salesMetrics(state.data, range);
   const rows = salesTimeline(state.data, range, group);
-  const headings = ["Periode", "Penjualan", "Pengeluaran", "Profit bersih", "Pesanan"];
+  const headings = ["Periode", "Penjualan", "Pengeluaran", "Arus kas bersih", "Pesanan"];
   function exportExcel() {
     downloadSalesWorkbook([
       headings,
-      ...rows.map((row) => [row.from === row.to ? dateText(row.from) : `${dateText(row.from)} – ${dateText(row.to)}`, row.sales, row.expenses, row.profit, row.orders]),
-      ["Total periode", metrics.sales, metrics.expenses, metrics.profit, metrics.orders.length],
+      ...rows.map((row) => [row.from === row.to ? dateText(row.from) : `${dateText(row.from)} – ${dateText(row.to)}`, row.sales, row.expenses, row.netCash, row.orders]),
+      ["Total periode", metrics.sales, metrics.expenses, metrics.netCash, metrics.orders.length],
       [],
       ["Produk terlaris", "Unit"],
       ...metrics.products,
@@ -503,12 +501,12 @@ export function RealReports() {
     ], `laporan-penjualan-nexora_${range.from}_${range.to}.xlsx`);
   }
   return <>
-    <PageTitle marker="Keuangan" title="Laporan Penjualan" description="Ringkasan penjualan, pengeluaran, dan profit berdasarkan periode." action={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={secondary} onClick={() => window.print()}>Cetak / PDF</button><button type="button" className={secondary} onClick={exportExcel}>Unduh Excel</button></div>} />
+    <PageTitle marker="Keuangan" title="Laporan Penjualan" description="Ringkasan penjualan, pengeluaran, dan arus kas berdasarkan periode." action={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={secondary} onClick={() => window.print()}>Cetak / PDF</button><button type="button" className={secondary} onClick={exportExcel}>Unduh Excel</button></div>} />
     <div className="mb-5 flex flex-wrap items-center gap-3 print:hidden">{filter}<select aria-label="Pengelompokan laporan" className={secondary} value={group} onChange={(event) => setGroup(event.target.value)}><option value="day">Harian</option><option value="week">Mingguan</option><option value="month">Bulanan</option><option value="year">Tahunan</option></select></div>
     <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
       <Stat label="Penjualan" value={money(metrics.sales)} note="Pembayaran terverifikasi setelah pengembalian" icon="wallet" />
       <Stat label="Pengeluaran" value={money(metrics.expenses)} note="Catatan pengeluaran pada periode" icon="settings" />
-      <Stat label="Profit bersih" value={money(metrics.profit)} note="Setelah modal dan pengeluaran" icon="chart" />
+      <Stat label="Arus kas bersih" value={money(metrics.netCash)} note="Selisih pemasukan dan pengeluaran" icon="wallet" />
       <Stat label="Pesanan" value={metrics.orders.length} note="Pesanan dibuat pada periode" icon="bag" />
     </div>
     <RemoteTrend points={rows} />
@@ -516,6 +514,6 @@ export function RealReports() {
       <Ranking title="Produk terlaris" subtitle="Unit pada pesanan terbayar di periode ini" items={metrics.products} />
       <Ranking title="Kategori terpopuler" subtitle="Minat pelanggan berdasarkan unit terjual" items={metrics.categories} />
     </div>
-    <Table label="Laporan penjualan akun" headings={headings} empty="Belum ada data pada periode ini." rows={rows.map((row) => [row.from === row.to ? dateText(row.from) : `${dateText(row.from)} – ${dateText(row.to)}`, money(row.sales), money(row.expenses), <b>{money(row.profit)}</b>, row.orders])} />
+    <Table label="Laporan penjualan akun" headings={headings} empty="Belum ada data pada periode ini." rows={rows.map((row) => [row.from === row.to ? dateText(row.from) : `${dateText(row.from)} – ${dateText(row.to)}`, money(row.sales), money(row.expenses), <b>{money(row.netCash)}</b>, row.orders])} />
   </>;
 }

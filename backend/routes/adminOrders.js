@@ -138,4 +138,3 @@ router.patch("/orders/:orderNumber/status", async (req, res, next) => {
 });
 
 export default router;
-

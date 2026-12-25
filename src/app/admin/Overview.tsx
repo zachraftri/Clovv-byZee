@@ -63,7 +63,7 @@ export function Dashboard({ data, name }: { data: Data; name: string }) {
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-extrabold">Ikhtisar kinerja</h2><RangeLabel range={range} /></div>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
       <Stat label="Total penjualan" value={money(m.sales)} note="Pembayaran terverifikasi" icon="wallet" />
-      <Stat label="Profit bersih" value={money(m.profit)} note="Setelah modal & operasional" icon="chart" />
+      <Stat label="Arus kas bersih" value={money(m.income - m.expense)} note="Selisih pemasukan dan pengeluaran" icon="wallet" />
       <Stat label="Total pesanan" value={m.orders.length} note="Pesanan pada periode ini" icon="bag" />
       <Stat label="Sedang diproses" value={m.processing} note="Dalam pengerjaan / aktivasi" icon="clock" />
       <Stat label="Pesanan selesai" value={m.completed} note="Pesanan yang dituntaskan" icon="check" />
@@ -81,20 +81,20 @@ export function Reports({ data }: { data: Data }) {
   const [group, setGroup] = useState("week");
   const m = metrics(data, range);
   const rows = reportTimeline(data, range, group);
-  const headings = ["Periode", "Penjualan", "Pengeluaran", "Profit bersih", "Pesanan"];
+  const headings = ["Periode", "Penjualan", "Pengeluaran", "Arus kas bersih", "Pesanan"];
   function exportExcel() {
     downloadSalesWorkbook([
-      headings, ...rows.map((r) => [r.from === r.to ? r.from : `${r.from} – ${r.to}`, r.sales, r.expense, r.profit, r.orders.length]),
-      ["Total", m.sales, m.expense, m.profit, m.orders.length], [],
+      headings, ...rows.map((r) => [r.from === r.to ? r.from : `${r.from} – ${r.to}`, r.sales, r.expense, r.income - r.expense, r.orders.length]),
+      ["Total", m.sales, m.expense, m.income - m.expense, m.orders.length], [],
       ["Produk terlaris", "Unit"], ...m.products,
       [], ["Kategori terlaris", "Unit"], ...m.categories,
     ], `laporan-penjualan-nexora_${range.from}_${range.to}.xlsx`);
   }
   return <>
-    <PageTitle marker="Keuangan" title="Laporan Penjualan" description="Bandingkan penjualan, biaya, dan profit, lalu ekspor periode yang sedang ditampilkan." action={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={secondary} onClick={() => window.print()}><Glyph name="download" /> Cetak / PDF</button><button type="button" className={secondary} onClick={exportExcel}><Glyph name="download" /> Unduh Excel</button></div>} />
+    <PageTitle marker="Keuangan" title="Laporan Penjualan" description="Bandingkan penjualan, biaya, dan arus kas, lalu ekspor periode yang sedang ditampilkan." action={<div className="flex flex-wrap gap-2 print:hidden"><button type="button" className={secondary} onClick={() => window.print()}><Glyph name="download" /> Cetak / PDF</button><button type="button" className={secondary} onClick={exportExcel}><Glyph name="download" /> Unduh Excel</button></div>} />
     <div className="mb-5 flex flex-wrap items-center gap-3 print:hidden">{filter}<select aria-label="Pengelompokan laporan" className={secondary} value={group} onChange={(e) => setGroup(e.target.value)}><option value="day">Harian</option><option value="week">Mingguan</option><option value="month">Bulanan</option><option value="year">Tahunan</option></select></div>
     <div className="mb-4"><RangeLabel range={range} /></div><Trend data={data} range={range} />
     <div className="my-5 grid gap-4 lg:grid-cols-2"><Ranking title="Produk terlaris" subtitle="Unit pesanan yang dibayar" items={m.products} /><Ranking title="Kategori terlaris" subtitle="Unit pesanan yang dibayar" items={m.categories} /></div>
-    <Table label="Rekap penjualan" headings={headings} rows={rows.map((r) => [r.from === r.to ? dateText(r.from) : `${dateText(r.from)} – ${dateText(r.to)}`, money(r.sales), money(r.expense), <b>{money(r.profit)}</b>, r.orders.length])} />
+    <Table label="Rekap penjualan" headings={headings} rows={rows.map((r) => [r.from === r.to ? dateText(r.from) : `${dateText(r.from)} – ${dateText(r.to)}`, money(r.sales), money(r.expense), <b>{money(r.income - r.expense)}</b>, r.orders.length])} />
   </>;
 }
