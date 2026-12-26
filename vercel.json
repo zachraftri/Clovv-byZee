@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/nexora/:path*", "destination": "https://clovv-byzee-production.up.railway.app/api/nexora/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
